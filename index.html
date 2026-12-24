@@ -268,80 +268,71 @@
     </button>
   </div>
 
-  <div class="counter" id="counter"></div>
+  <div class="counter" id="counter" aria-live="polite"></div>
 
 </main>
 
 
 
+<script src="book-navigation.js"></script>
 <script>
-const pages = Array.from(document.querySelectorAll(".page"));
+const book = document.getElementById("book");
+const spreads = Array.from(book.querySelectorAll(".page"));
+const panels = Array.from(book.querySelectorAll(".panel"));
 const dotsContainer = document.getElementById("dots");
 const prevButton = document.getElementById("prev");
 const nextButton = document.getElementById("next");
 const counter = document.getElementById("counter");
 
-let currentPage = 0;
-let previousPage = 0;
-
-// Create page indicators
-pages.forEach((page, index) => {
-  const dot = document.createElement("button");
-
-  dot.className = "dot";
-  dot.type = "button";
-  dot.setAttribute("aria-label", `Go to page ${index + 1}`);
-
-  dot.addEventListener("click", () => showPage(index));
-
-  dotsContainer.appendChild(dot);
-});
-
+let pages = [];
+let currentPage;
+let currentPanel = panels[0];
 let leaveTimer = null;
 
-function showPage(index) {
-  if (index < 0 || index >= pages.length) return;
-  if (index === currentPage && pages[index].classList.contains("active")) {
-    return;
-  }
+function updateLayout() {
+  clearTimeout(leaveTimer);
+  pages.forEach(page =>
+    page.classList.remove("active", "leaving", "turn-back", "exit-back")
+  );
 
-  previousPage = currentPage;
-  currentPage = index;
-
-  const goingBack = currentPage < previousPage;
-
-  // Swipe: the old page slides out while the new one slides in
-  if (leaveTimer) {
-    clearTimeout(leaveTimer);
-    pages.forEach(page =>
-      page.classList.remove("leaving", "exit-back")
-    );
-  }
-
-  const outgoing = pages[previousPage];
-
-  pages.forEach((page, i) => {
-    page.classList.remove("active", "turn-back");
-
-    if (i === currentPage) {
-      if (goingBack) {
-        page.classList.add("turn-back");
-      }
-
-      page.classList.add("active");
-    }
+  // Remember the exact panel even when it becomes part of a spread.
+  pages = singlePage.matches ? panels : spreads;
+  currentPage = pages.findIndex(page => page.contains(currentPanel));
+  dotsContainer.replaceChildren();
+  pages.forEach((page, index) => {
+    const dot = document.createElement("button");
+    dot.className = "dot";
+    dot.type = "button";
+    dot.setAttribute("aria-label", `Go to page ${index + 1}`);
+    dot.addEventListener("click", () => showPage(index));
+    dotsContainer.appendChild(dot);
   });
 
-  if (outgoing && outgoing !== pages[currentPage]) {
+  showPage(currentPage);
+  fitCard();
+}
+
+function showPage(index) {
+  const incoming = pages[index];
+  if (!incoming || incoming.classList.contains("active")) return;
+  const outgoing = pages[currentPage];
+  const goingBack = index < currentPage;
+
+  clearTimeout(leaveTimer);
+  pages.forEach(page =>
+    page.classList.remove("active", "leaving", "turn-back", "exit-back")
+  );
+  currentPage = index;
+  incoming.classList.toggle("turn-back", goingBack);
+  incoming.classList.add("active");
+  incoming.scrollTop = 0;
+
+  if (outgoing !== incoming) {
+    currentPanel = singlePage.matches ? incoming : incoming.querySelector(".panel");
     outgoing.classList.add("leaving");
-
-    if (goingBack) {
-      outgoing.classList.add("exit-back");
-    }
-
+    outgoing.classList.toggle("exit-back", goingBack);
     leaveTimer = setTimeout(() => {
       outgoing.classList.remove("leaving", "exit-back");
-      leaveTimer = null;
     }, 620);
   }
 
@@ -371,42 +362,7 @@ function changePage(direction) {
   showPage(currentPage + direction);
 }
 
-// Keyboard navigation
-document.addEventListener("keydown", event => {
-  if (event.key === "ArrowRight") {
-    changePage(1);
-  }
-
-  if (event.key === "ArrowLeft") {
-    changePage(-1);
-  }
-});
-
-// Touch swipe navigation
-let touchStartX = 0;
-let touchStartY = 0;
-
-const book = document.getElementById("book");
-
-book.addEventListener("touchstart", event => {
-  touchStartX = event.changedTouches[0].screenX;
-  touchStartY = event.changedTouches[0].screenY;
-}, { passive: true });
-
-book.addEventListener("touchend", event => {
-  const diffX =
-    touchStartX - event.changedTouches[0].screenX;
-
-  const diffY =
-    touchStartY - event.changedTouches[0].screenY;
-
-  if (
-    Math.abs(diffX) > 65 &&
-    Math.abs(diffX) > Math.abs(diffY)
-  ) {
-    changePage(diffX > 0 ? 1 : -1);
-  }
-}, { passive: true });
+enablePageTurns(book, changePage);
 
 // Gentle snowfall
 const snowContainer = document.getElementById("snow");
@@ -458,7 +414,7 @@ document.querySelectorAll(
   checkImage();
 });
 
-// ===== RESPONSIVE: scale the whole card to fit the viewport =====
+// Desktop spreads keep their fixed proportions. Single pages use CSS sizing.
 const root = document.documentElement;
 const mainEl = document.querySelector("main");
 const introEl = document.querySelector(".intro");
@@ -466,6 +422,7 @@ const headerEl = document.querySelector("header");
 const controlsEl = document.querySelector(".controls");
 
 function fitCard() {
+  if (singlePage.matches) return;
   const styles = getComputedStyle(root);
 
   const cardWidth =
@@ -510,16 +467,14 @@ function fitCard() {
     so the main area is actually filled, not just shrink on small
     ones.
   */
-  const isMobile = window.innerWidth <= 720;
-
-  const maxScale = isMobile ? 1 : 1.45;
+  const maxScale = 1.45;
 
   /*
     A little headroom so the card's shadow, the offset paper
     stack behind it and any rounding never touch the screen
     edge.
   */
-  const safety = isMobile ? 0.9 : 0.97;
+  const safety = 0.97;
 
   const scale = Math.max(
     0.2,
@@ -536,8 +491,8 @@ function fitCard() {
   );
 }
 
-fitCard();
-
+updateLayout();
+singlePage.addEventListener("change", updateLayout);
 window.addEventListener("resize", fitCard);
 window.addEventListener("orientationchange", fitCard);
 
@@ -545,8 +500,6 @@ if (document.fonts && document.fonts.ready) {
   document.fonts.ready.then(fitCard);
 }
 
-// Initialise
-showPage(0);
 </script>
 
 </body>

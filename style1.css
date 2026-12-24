@@ -9,15 +9,9 @@
   --ink: #263d4b;
   --muted: #627985;
 
-  /* Card design dimensions (landscape spread) */
+  /* Desktop spread dimensions and scale, set by fitCard */
   --card-width: 900px;
   --card-height: 540px;
-
-  /*
-    Set by JS (fitCard) to the largest scale at which the whole
-    card fits the viewport. CSS cannot divide a length by a
-    length, so this must be computed in script.
-  */
   --card-scale: 1;
 }
 
@@ -261,12 +255,16 @@ main {
 
 .page.active {
   display: grid;
+}
+
+.page.active,
+.panel.active {
   z-index: 2;
   animation: pageEnter .6s
     cubic-bezier(.33,.9,.25,1) both;
 }
 
-.page.turn-back.active {
+.turn-back.active {
   animation: pageBack .6s
     cubic-bezier(.33,.9,.25,1) both;
 }
@@ -275,12 +273,17 @@ main {
 
 .page.leaving {
   display: grid;
+}
+
+.page.leaving,
+.panel.leaving {
+  pointer-events: none;
   z-index: 1;
   animation: pageExit .6s
     cubic-bezier(.33,.9,.25,1) both;
 }
 
-.page.leaving.exit-back {
+.leaving.exit-back {
   animation: pageExitBack .6s
     cubic-bezier(.33,.9,.25,1) both;
 }
@@ -748,19 +751,16 @@ main {
   );
 }
 
-/* MOBILE LAYOUT */
+/* Single pages: keep the text at reading size, even on short phones. */
+@media (max-width: 820px), (max-height: 500px) and (pointer: coarse) {
+  body {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
 
-/*
-  The card keeps its landscape two-panel spread on phones - left
-  and right panels stay SIDE BY SIDE. It keeps fixed pixel design
-  dimensions and the whole card is scaled down by --card-scale so
-  the complete spread is visible at once.
-
-  Type inside the card is nudged up a little, since everything
-  gets multiplied by a scale of roughly 0.4 on a phone.
-*/
-
-@media (max-width: 720px) {
   header {
     padding: 10px 16px;
   }
@@ -779,9 +779,9 @@ main {
   }
 
   main {
-    height: calc(100dvh - 56px);
+    flex: 1;
+    height: auto;
     padding: 6px 14px 12px;
-    justify-content: center;
   }
 
   .intro {
@@ -794,8 +794,18 @@ main {
   }
 
   .intro h1 {
-    font-size: 22px;
+    font-size: clamp(18px, 5.7vw, 24px);
     margin: 0;
+  }
+
+  .book-area,
+  .controls {
+    width: min(100%, 480px);
+  }
+
+  .book-area {
+    flex: 1;
+    max-height: 670px;
   }
 
   .book-stack {
@@ -803,113 +813,224 @@ main {
     left: 4px;
   }
 
-  .panel {
-    padding: 26px 28px;
-    overflow-y: auto;
+  .book {
+    width: 100%;
+    height: 100%;
+    transform: none;
+    touch-action: pan-y pinch-zoom;
   }
 
-  /* Cover panel has room to breathe, so push it furthest */
+  .page {
+    display: contents;
+  }
+
+  .panel {
+    position: absolute;
+    inset: 0;
+    overflow-y: auto;
+    justify-content: flex-start;
+    justify-content: safe center;
+  }
+
+  .panel:not(.active, .leaving) {
+    display: none;
+  }
+
+  .panel > * {
+    flex-shrink: 0;
+  }
+
+  .cover {
+    padding: 36px 28px;
+  }
+
+  .cover::before {
+    inset: 14px;
+  }
 
   .cover-logo {
-    width: 112px;
-    height: 112px;
+    width: clamp(72px, 13dvh, 108px);
+    height: clamp(72px, 13dvh, 108px);
     margin-bottom: 18px;
   }
 
   .script {
-    font-size: 84px;
+    font-size: clamp(44px, 15vw, 72px);
   }
 
   .cover h2 {
-    font-size: 23px;
-    letter-spacing: 3px;
-    margin: 18px 0 22px;
+    font-size: 17px;
+    letter-spacing: 2px;
+    margin: 18px 0;
   }
 
   .cover p {
-    font-size: 15px;
+    font-size: 13px;
+    margin: 0;
   }
 
-  .gold-line {
-    width: 85px;
+  .paper {
+    padding: 24px clamp(18px, 6vw, 32px);
   }
 
-  .gold-star {
-    font-size: 70px;
+  .panel.paper::before {
+    display: none;
   }
 
-  /* Text panels: a modest bump, they are already full */
+  .panel.paper::after {
+    bottom: 6px;
+    right: 5px;
+    font-size: 18px;
+  }
 
   .small-title {
-    font-size: 13px;
+    font-size: 11px;
+    letter-spacing: 2px;
     margin-bottom: 12px;
   }
 
   .paper h2 {
-    font-size: 37px;
+    font-size: clamp(25px, 7.5vw, 33px);
   }
 
   .paper p {
-    font-size: 15px;
-    line-height: 1.6;
+    font-size: 16px;
+    line-height: 1.5;
   }
 
   .quote {
-    font-size: 18px !important;
+    font-size: 17px !important;
     line-height: 1.5 !important;
   }
 
   .verse {
-    font-size: 12px;
-  }
-
-  .signature {
-    font-size: 38px;
-  }
-
-  .panel.paper::after {
-    font-size: 38px;
-  }
-
-  .photo-placeholder .symbol {
-    font-size: 62px;
-  }
-
-  .photo-placeholder strong {
-    font-size: 28px;
-  }
-
-  .photo-placeholder small {
-    font-size: 14px;
-  }
-
-  .gallery-fallback {
-    font-size: 15px;
-  }
-
-  .gallery-fallback span {
-    font-size: 40px;
-  }
-
-  /* Navigation below the card */
-
-  .nav-btn {
-    padding: 10px 14px;
     font-size: 11px;
   }
 
+  .signature {
+    font-size: 30px;
+  }
+
+  .gallery-panel {
+    padding: 14px;
+  }
+
+  .gallery {
+    gap: 9px;
+  }
+
   .controls {
-    margin-top: 14px;
+    gap: 6px;
+    margin-top: 16px;
+  }
+
+  .nav-btn {
+    min-height: 44px;
+    padding: 10px clamp(6px, 10vw - 28px, 14px);
+  }
+
+  .dots {
+    gap: 0;
+    max-width: 208px;
+    min-width: 0;
+  }
+
+  /* Use the full space around each dot as a tap target. */
+  .dot,
+  .dot.active {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    height: 40px;
+    background: transparent;
+  }
+
+  .dot::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 10px;
+    background: #88b6c7;
+  }
+
+  .dot.active::before {
+    width: 18px;
+    background: var(--navy);
   }
 
   .counter {
-    margin-top: 8px;
+    margin-top: 6px;
+    color: #486e80;
+  }
+
+  @media (max-height: 650px) {
+    header {
+      padding-block: 6px;
+    }
+
+    .intro {
+      display: none;
+    }
+
+    .cover {
+      padding-block: 26px;
+    }
+
+    .gold-star {
+      margin-bottom: 12px;
+    }
+  }
+
+  @media (max-height: 500px) {
+    header {
+      display: none;
+    }
+
+    .book-area,
+    .controls {
+      width: min(100%, 620px);
+    }
+
+    .cover::before {
+      display: none;
+    }
+  }
+
+  @media (min-width: 530px) and (max-height: 500px) {
+    .cover {
+      padding: 12px 24px 12px 24%;
+    }
+
+    .cover-logo,
+    .gold-star {
+      position: absolute;
+      left: 12%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      margin: 0;
+    }
+
+    .script {
+      font-size: clamp(38px, 12dvh, 55px);
+    }
+
+    .cover h2 {
+      margin: 10px 0;
+    }
+
+    .gold-line {
+      margin-bottom: 10px;
+    }
+
+    .cover p {
+      line-height: 1.5;
+    }
   }
 }
 
 /* SHORT DESKTOP SCREENS */
 
-@media (min-width: 721px) and (max-height: 700px) {
+@media (min-width: 821px) and (max-height: 700px) and (pointer: fine) {
   header {
     padding: 7px 6%;
   }
